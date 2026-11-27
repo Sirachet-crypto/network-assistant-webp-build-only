@@ -1,0 +1,40 @@
+name: WebP WASM build-only
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: webp-build-only
+  cancel-in-progress: false
+jobs:
+  build:
+    if: ${{ github.repository == 'Sirachet-crypto/network-assistant-webp-build-only' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout public build kit at dispatch SHA
+        run: |
+          test "$GITHUB_SERVER_URL" = 'https://github.com'
+          git clone --quiet --no-checkout "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" kit
+          git -C kit checkout --quiet --detach "$GITHUB_SHA"
+          test "$(git -C kit rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Build twice and test the new decoder
+        working-directory: kit
+        env:
+          OUTPUT_DIR: output
+        run: bash from-upstream.sh
+      - name: Export verified build for one day
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: webp-wasm-proof
+          path: |
+            kit/output/codec.wasm
+            kit/output/ABI.json
+            kit/output/COPYING
+            kit/output/PATENTS
+            kit/output/EMSCRIPTEN-LICENSE
+            kit/output/BUILD_INFO.txt
+            kit/output/SMOKE.log
+            kit/output/SHA256SUMS.txt
+          retention-days: 1
+          if-no-files-found: error
